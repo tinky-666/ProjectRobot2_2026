@@ -1,0 +1,70 @@
+# Windows bring-up
+
+## 1. Prepare before the lab
+
+Use stable 64-bit Python 3.12 on Windows. Check that the launcher reports it with `py -3.12 --version`. Download the micro:bit Python Editor and dependency resources before leaving a network connection if the lab is offline. The standalone board program needs no camera or host libraries.
+
+Open PowerShell in this project directory. The setup script creates a project-local virtual environment and leaves system Python untouched.
+
+~~~powershell
+.\setup.ps1
+~~~
+
+If scripts are blocked by the current PowerShell policy, use the equivalent commands at the prompt.
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -c "import cv2,numpy,serial; assert hasattr(cv2,'face'); print('Dependencies OK')"
+~~~
+
+If Python 3.12 is installed without the launcher, find its executable and pass the full file path with `-PythonExe` to setup.ps1, or run that executable with `-m venv .venv` manually. Keep wheels for the same Python version and Windows architecture if installing offline.
+
+~~~powershell
+py -3.12 -m pip download --only-binary=:all: -r requirements.txt -d wheels
+.\setup.ps1 -WheelDirectory .\wheels
+~~~
+
+- [Python for Windows](https://www.python.org/downloads/windows/)
+- [micro:bit Python Editor](https://python.microbit.org/)
+- [Official flashing instructions](https://support.microbit.org/support/solutions/articles/19000135210-python-editor-guide)
+- [micro:bit MicroPython UART](https://microbit-micropython.readthedocs.io/en/v2-docs/uart.html)
+
+## 2. Verify the board before fitting it to the car
+
+1. Connect just the micro:bit to the Windows computer with a USB data cable.
+2. Open the Python Editor and replace the program with the contents of `firmware/main.py`. Send it to the board, or download the generated HEX and drag it to the MICROBIT drive. If working offline in the lab, generate and keep that HEX in advance.
+3. Expect the LED to show 0 after boot. Press button A once and verify 1, 2, 3, then 0. Record the sequence.
+4. Close the editor's serial console. Run the commands below and replace COM5 with the actual port reported by Windows. If more than one port appears, compare the output with the board unplugged and plugged in.
+
+~~~powershell
+.\.venv\Scripts\python.exe robot.py ports
+.\.venv\Scripts\python.exe robot.py led-test --port COM5
+~~~
+
+Expected terminal lines: PONG, OK 1, OK 2, OK 3, OK ?, OK 0. Check that the LED matches the replies. If the port cannot open, close the serial console or another terminal and retry. If the handshake times out, check the port and reflash the supplied firmware.
+
+Fit the board to the car only after confirming the exact board, camera, expansion board and power requirements with the course instructions. This USB firmware does not control the motors or access the car camera.
+
+## 3. Validate the computer-assisted camera route
+
+Use this route if the course allows the computer to do the recognition. Use a Windows-visible webcam, with the computer's built-in webcam as a bench option if needed. A vendor module reporting only learned IDs requires a different adapter. First verify whether that module can expose captured pixels or another approved input for the hash requirement.
+
+~~~powershell
+.\.venv\Scripts\python.exe robot.py enroll --camera 0
+.\.venv\Scripts\python.exe robot.py run --camera 0 --screen-only
+.\.venv\Scripts\python.exe robot.py run --camera 0 --port COM5
+~~~
+
+- Force one face at a time during enrollment. In the camera window, capture at least 10 separate frames per volunteer with keys 1, 2 or 3. Vary head angle and lighting slightly. Press S to train and save. Use Q to exit. Keep the fourth test volunteer out of training.
+- If the camera does not open, close other camera apps, check Windows camera access, and try camera index 1. Start with a front-facing, evenly lit face. A detected face has a green box.
+- Record LBPH distances from fresh test frames for logged volunteers and the unknown volunteer. Lower means closer. The default threshold of 55 is provisional. Change it with `--threshold` only if the recorded distances justify it. If the groups overlap, change conditions or enrollment samples and repeat the validation.
+- Confirm all three IDs, an unknown visitor, an empty view, and two faces. Compare the camera window and board. Capture brief clips and fill in the test sheet.
+- Accepted crop digests append to private/face_hashes.txt; the classifier is saved locally in private/faces.yml. The program makes no still-image files. Use freshly consented volunteers and agreed footage. Keep the model, digests and footage out of Git. Use a separate permission decision for public video. Agree on a retention period and clear the private folder at the end of that period.
+
+## 4. Final verification
+
+The USB camera route is a bench implementation until the actual kit and course rules are confirmed. Record date, hardware model, tested scenario, expected value, actual value and outcome in the Test Log. Record any camera or kit substitution in the report.
+
+Take evidence of the kit layout, LED test, complete recognition loop, Python output with a digest, real sprint records, and Git history. Keep terminal and captured screenshots in English for submission.
