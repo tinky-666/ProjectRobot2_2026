@@ -106,6 +106,33 @@ def reset_display(connection):
         print(f"Could not reset LED: {error}", file=sys.stderr)
 
 
+def open_camera(cv, args, resources):
+    if args.stream is None:
+        camera = cv.VideoCapture(args.camera)
+        unavailable = "Camera unavailable. Try --camera 1 or close other camera apps."
+    else:
+        camera = cv.VideoCapture(args.stream, cv.CAP_FFMPEG, [
+            cv.CAP_PROP_OPEN_TIMEOUT_MSEC, 4000,
+            cv.CAP_PROP_READ_TIMEOUT_MSEC, 4000,
+        ])
+        unavailable = "Stream unavailable. Verify the camera Wi-Fi and URL in a browser."
+    resources.callback(camera.release)
+    if not camera.isOpened():
+        raise RuntimeError(unavailable)
+    return camera
+
+
+def camera_check(args):
+    cv = require("cv2")
+    with ExitStack() as resources:
+        camera = open_camera(cv, args, resources)
+        ok, frame = camera.read()
+        if not ok or frame is None or not frame.size:
+            raise RuntimeError("No frame received. Check the selected camera source.")
+        height, width = frame.shape[:2]
+        print(f"Camera frame received: {width} x {height}")
+
+
 def vision(args):
     cv, detector = open_vision()
     model = cv.face.LBPHFaceRecognizer_create()
@@ -122,10 +149,7 @@ def vision(args):
             command(connection, "PING")
             resources.callback(reset_display, connection)
             command(connection, "0")
-        camera = cv.VideoCapture(args.camera)
-        resources.callback(camera.release)
-        if not camera.isOpened():
-            raise RuntimeError("Camera unavailable. Try --camera 1 or close other camera apps.")
+        camera = open_camera(cv, args, resources)
         samples, labels = [], []
         last_symbol = None
         last_digest_time = float("-inf")
@@ -162,17 +186,25 @@ def vision(args):
                 return
 
 
+def add_camera_source(parser):
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--camera", type=int, default=0, help="Local camera index (default: 0)")
+    source.add_argument("--stream", help="Verified HTTP camera stream URL")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("ports", help="List serial COM ports")
     led = sub.add_parser("led-test", help="Verify firmware and display")
     led.add_argument("--port", required=True)
+    check = sub.add_parser("camera-check", help="Read one frame without saving it")
+    add_camera_source(check)
     enroll = sub.add_parser("enroll", help="Enroll three agreed participants")
     enroll.set_defaults(port=None)
-    enroll.add_argument("--camera", type=int, default=0)
+    add_camera_source(enroll)
     run = sub.add_parser("run", help="Run live recognition")
-    run.add_argument("--camera", type=int, default=0)
+    add_camera_source(run)
     run.add_argument("--threshold", type=float, default=LIMIT)
     display = run.add_mutually_exclusive_group(required=True)
     display.add_argument("--port")
@@ -186,6 +218,8 @@ def main():
             print("No serial ports detected.")
     elif args.action == "led-test":
         display_test(args.port)
+    elif args.action == "camera-check":
+        camera_check(args)
     else:
         if args.action == "run" and not 0 < args.threshold < float("inf"):
             parser.error("--threshold must be finite and positive")
