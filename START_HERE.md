@@ -63,6 +63,22 @@ Use this route if the course allows the computer to do the recognition. Use a Wi
 - Confirm all three IDs, an unknown visitor, an empty view, and two faces. Compare the camera window and board. Capture brief clips and fill in the test sheet.
 - Accepted crop digests append to private/face_hashes.txt; the classifier is saved locally in private/faces.yml. The program makes no still-image files. Use freshly consented volunteers and agreed footage. Keep the model, digests and footage out of Git. Use a separate permission decision for public video. Agree on a retention period and clear the private folder at the end of that period.
 
+### If the kit camera exposes a Yahboom Wi-Fi video stream
+
+Install the dependencies while online, then connect Windows to the camera's own hotspot. With the existing camera configuration, first verify live video in a browser. [Yahboom's micro:bit Wi-Fi camera guide](https://www.yahboom.net/study/ESP32Cam/11140) gives `http://192.168.4.1:81/stream` as the hotspot example. Use the actual URL that shows live video. Do not substitute this example for a different model's documented address.
+
+Close the browser preview after the check. These commands use the verified video stream as input while the micro:bit display communicates over USB. Run this path if the course allows host-side recognition.
+
+~~~powershell
+$stream = 'http://192.168.4.1:81/stream'
+.\.venv\Scripts\python.exe robot.py camera-check --stream $stream
+.\.venv\Scripts\python.exe robot.py enroll --stream $stream
+.\.venv\Scripts\python.exe robot.py run --stream $stream --screen-only
+.\.venv\Scripts\python.exe robot.py run --stream $stream --port COM5
+~~~
+
+The first command prints a frame's dimensions and closes the camera without saving the image. If the stream works only with the vendor sample loaded on the micro:bit, confirm that it still starts after flashing the project's USB firmware before adopting this path. Keep the sample HEX available for restoration.
+
 ## 4. Final verification
 
 The USB camera route is a bench implementation until the actual kit and course rules are confirmed. Record date, hardware model, tested scenario, expected value, actual value and outcome in the Test Log. Record any camera or kit substitution in the report.
