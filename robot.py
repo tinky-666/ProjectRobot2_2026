@@ -7,6 +7,7 @@ import importlib
 from pathlib import Path
 import sys
 import time
+from urllib.request import ProxyHandler, build_opener
 
 LOCAL = Path(__file__).resolve().parent / "private"
 MODEL = LOCAL / "faces.yml"
@@ -133,6 +134,31 @@ def camera_check(args):
         print(f"Camera frame received: {width} x {height}")
 
 
+def probe_stream(url):
+    if not url.startswith(("http://", "https://")):
+        raise RuntimeError("Use an HTTP or HTTPS camera stream URL.")
+    opener = build_opener(ProxyHandler({}))
+    with opener.open(url, timeout=4) as response:
+        content_type = response.headers.get_content_type()
+        if content_type not in ("multipart/x-mixed-replace", "image/jpeg"):
+            raise RuntimeError(f"Unexpected response type: {content_type}. Check the stream URL.")
+        data = bytearray()
+        start = -1
+        deadline = time.monotonic() + 4
+        while len(data) < 1024 * 1024 and time.monotonic() < deadline:
+            chunk = response.read1(8192)
+            if not chunk:
+                break
+            previous_end = max(0, len(data) - 1)
+            data.extend(chunk)
+            if start == -1:
+                start = data.find(b"\xff\xd8", previous_end)
+            if start != -1 and data.find(b"\xff\xd9", max(start + 2, previous_end)) != -1:
+                print(f"JPEG image received ({content_type}).")
+                return
+    raise RuntimeError("No complete JPEG received. Check the camera preview in a browser.")
+
+
 def vision(args):
     cv, detector = open_vision()
     model = cv.face.LBPHFaceRecognizer_create()
@@ -200,6 +226,8 @@ def main():
     led.add_argument("--port", required=True)
     check = sub.add_parser("camera-check", help="Read one frame without saving it")
     add_camera_source(check)
+    probe = sub.add_parser("stream-probe", help="Check HTTP JPEG delivery without OpenCV")
+    probe.add_argument("url")
     enroll = sub.add_parser("enroll", help="Enroll three agreed participants")
     enroll.set_defaults(port=None)
     add_camera_source(enroll)
@@ -220,6 +248,8 @@ def main():
         display_test(args.port)
     elif args.action == "camera-check":
         camera_check(args)
+    elif args.action == "stream-probe":
+        probe_stream(args.url)
     else:
         if args.action == "run" and not 0 < args.threshold < float("inf"):
             parser.error("--threshold must be finite and positive")
