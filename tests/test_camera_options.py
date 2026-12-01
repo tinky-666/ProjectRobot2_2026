@@ -1,16 +1,40 @@
-from pathlib import Path
 from contextlib import ExitStack
+from email.message import Message
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from firmware.k210_main import FaceFrames, face_symbol
 from hash_sample import file_digest
-from robot import open_camera
+from robot import open_camera, probe_stream
 
 
 class CameraOptionsTests(unittest.TestCase):
+    def test_http_probe_accepts_jpeg_markers_split_across_reads(self):
+        headers = Message()
+        headers["Content-Type"] = "multipart/x-mixed-replace; boundary=frame"
+        with patch("robot.build_opener") as build:
+            opener = build.return_value
+            response = opener.open.return_value.__enter__.return_value
+            response.headers = headers
+            response.read1.side_effect = [b"--frame\r\n\xff", b"\xd8image\xff", b"\xd9"]
+            with patch("builtins.print") as report:
+                probe_stream("http://192.168.4.1:81/stream")
+            opener.open.assert_called_once_with("http://192.168.4.1:81/stream", timeout=4)
+            report.assert_called_once_with("JPEG image received (multipart/x-mixed-replace).")
+
+    def test_http_probe_rejects_ordinary_web_page(self):
+        headers = Message()
+        headers["Content-Type"] = "text/html"
+        with patch("robot.build_opener") as build:
+            response = build.return_value.open.return_value.__enter__.return_value
+            response.headers = headers
+            with self.assertRaisesRegex(RuntimeError, "Unexpected response type: text/html"):
+                probe_stream("http://192.168.4.1/")
+            response.read1.assert_not_called()
+
     def test_local_camera_uses_the_selected_index_and_releases_it(self):
         cv = Mock()
         with ExitStack() as resources:

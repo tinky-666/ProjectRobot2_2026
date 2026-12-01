@@ -67,6 +67,14 @@ Use this route if the course allows the computer to do the recognition. Use a Wi
 
 Install the dependencies while online, then connect Windows to the camera's own hotspot. With the existing camera configuration, first verify live video in a browser. [Yahboom's micro:bit Wi-Fi camera guide](https://www.yahboom.net/study/ESP32Cam/11140) gives `http://192.168.4.1:81/stream` as the hotspot example. Use the actual URL that shows live video. Do not substitute this example for a different model's documented address.
 
+After connecting to the camera's Wi-Fi, the optional HTTP probe needs only Python's standard library. It checks for JPEG delivery without decoding or saving an image. The camera firmware and micro:bit do not need to be reflashed for this check.
+
+~~~powershell
+python robot.py stream-probe http://192.168.4.1:81/stream
+~~~
+
+A successful HTTP probe prints `JPEG image received`. Confirm moving live video in the browser, then use the OpenCV check below to verify that the application can decode it.
+
 Close the browser preview after the check. These commands use the verified video stream as input while the micro:bit display communicates over USB. Run this path if the course allows host-side recognition.
 
 ~~~powershell
