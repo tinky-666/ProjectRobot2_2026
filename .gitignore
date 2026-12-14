@@ -4,6 +4,7 @@ __pycache__/
 private/
 evidence/
 wheels/
+offline/
 submission/
 _work/
 *.hex

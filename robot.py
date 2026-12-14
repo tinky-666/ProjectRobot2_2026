@@ -4,6 +4,7 @@ import argparse
 from contextlib import ExitStack
 import hashlib
 import importlib
+import os
 from pathlib import Path
 import sys
 import time
@@ -60,8 +61,15 @@ def open_vision():
     cv = require("cv2")
     if not hasattr(cv, "face"):
         raise RuntimeError("Install opencv-contrib-python in the project environment.")
-    detector = cv.CascadeClassifier(cv.data.haarcascades + "haarcascade_frontalface_default.xml")
-    if detector.empty():
+    cascade = Path(cv.data.haarcascades) / "haarcascade_frontalface_default.xml"
+    # OpenCV's Windows file APIs can fail on non-ASCII paths.
+    storage = cv.FileStorage(cascade.read_text(encoding="utf-8"), cv.FILE_STORAGE_READ | cv.FILE_STORAGE_MEMORY)
+    detector = cv.CascadeClassifier()
+    try:
+        loaded = storage.isOpened() and detector.read(storage.getFirstTopLevelNode())
+    finally:
+        storage.release()
+    if not loaded or detector.empty():
         raise RuntimeError("OpenCV face detector could not load.")
     return cv, detector
 
@@ -94,7 +102,7 @@ def enroll_sample(key, faces, samples, labels, model):
     model.train(samples, require("numpy").array(labels, dtype="int32"))
     LOCAL.mkdir(exist_ok=True)
     pending = MODEL.with_name("faces.pending.yml")
-    model.write(str(pending))
+    model.write(os.path.relpath(pending))
     pending.replace(MODEL)
     print(f"Saved {MODEL}.")
     return True
@@ -166,7 +174,7 @@ def vision(args):
     if not enrolling:
         if not MODEL.is_file():
             raise RuntimeError("Run the enroll command before live recognition.")
-        model.read(str(MODEL))
+        model.read(os.path.relpath(MODEL))
 
     with ExitStack() as resources:
         resources.callback(cv.destroyAllWindows)
@@ -253,6 +261,8 @@ def main():
     else:
         if args.action == "run" and not 0 < args.threshold < float("inf"):
             parser.error("--threshold must be finite and positive")
+        # Keep the ASCII model filename relative to the project, even on a Unicode path.
+        os.chdir(Path(__file__).resolve().parent)
         vision(args)
 
 
