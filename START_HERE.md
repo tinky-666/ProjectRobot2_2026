@@ -1,8 +1,20 @@
 # Windows bring-up
 
+## Run from the prepared project folder
+
+The prepared Windows x64 folder has a project-local Python 3.12 and the pinned dependencies in `offline/python/`. Open PowerShell in the project root and run these checks before connecting the board.
+
+~~~powershell
+$robotPython = '.\offline\python\python.exe'
+& $robotPython -B -m unittest discover -s tests -v
+& $robotPython robot.py ports
+~~~
+
+Use `offline/ProjectRobot2_USB_LED.hex` for the USB LED route. `offline/ProjectRobot2_K210_LED.hex` is for the micro:bit receiver when the kit and UART interface match `HARDWARE_OPTIONS.md`. Follow the course sample first to identify the original camera output. The Chinese lab checklist in `submission/` lists the commands for the prepared Python path.
+
 ## 1. Prepare before the lab
 
-Use stable 64-bit Python 3.12 on Windows. Check that the launcher reports it with `py -3.12 --version`. Download the micro:bit Python Editor and dependency resources before leaving a network connection if the lab is offline. The standalone board program needs no camera or host libraries.
+For a fresh checkout, use stable 64-bit Python 3.12 on Windows. Check that the launcher reports it with `py -3.12 --version`. The standalone board program needs no camera or host libraries.
 
 Open PowerShell in this project directory. The setup script creates a project-local virtual environment and leaves system Python untouched.
 
@@ -34,7 +46,7 @@ py -3.12 -m pip download --only-binary=:all: -r requirements.txt -d wheels
 ## 2. Verify the board before fitting it to the car
 
 1. Connect just the micro:bit to the Windows computer with a USB data cable.
-2. Open the Python Editor and replace the program with the contents of `firmware/main.py`. Send it to the board, or download the generated HEX and drag it to the MICROBIT drive. If working offline in the lab, generate and keep that HEX in advance.
+2. Drag `offline/ProjectRobot2_USB_LED.hex` to the MICROBIT drive. If the prepared HEX is unavailable, open the Python Editor, replace the program with `firmware/main.py`, and save the HEX or send the program to the board.
 3. Expect the LED to show 0 after boot. Press button A once and verify 1, 2, 3, then 0. Record the sequence.
 4. Close the editor's serial console. Run the commands below and replace COM5 with the actual port reported by Windows. If more than one port appears, compare the output with the board unplugged and plugged in.
 
